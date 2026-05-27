@@ -1,3 +1,5 @@
+// adding axios
+const axios = require("axios");
 
 // hashed password
 const bcrypt = require("bcrypt");
@@ -14,8 +16,8 @@ const auth = require("./middleware/auth");
 app.use(express.json());
 
 app.use((req, res, next) => {
-    console.log(`${req.method} ${req.url}`);
-    next();
+  console.log(`${req.method} ${req.url}`);
+  next();
 });
 
 const PORT = 3000;
@@ -23,13 +25,13 @@ const PORT = 3000;
 let notes = [];
 
 app.get("/", (req, res) => {
-    res.json({
-        message: "Notes API is running"
-    });
+  res.json({
+    message: "Notes API is running"
+  });
 });
 
 app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
 
 // get
@@ -176,76 +178,76 @@ app.delete("/day-1/:id", auth, async (req, res) => {
 
 //validation
 app.post("/day-1", auth, async (req, res) => {
-    const { title, body } = req.body;
+  const { title, body } = req.body;
 
-    if (!title || title.trim() === "") {
-        return res.status(400).json({
-            status: "error",
-            message: "Title is required"
-        });
-    }
-
-    if (!body || body.trim().length < 10) {
-        return res.status(400).json({
-            status: "error",
-            message: "Body must be at least 10 characters long"
-        });
-    }
-
-    const newNote = {
-        id: notes.length + 1,
-        title,
-        body
-    };
-
-    notes.push(newNote);
-
-    res.status(201).json({
-        status: "success",
-        message: "Note created successfully",
-        note: newNote
+  if (!title || title.trim() === "") {
+    return res.status(400).json({
+      status: "error",
+      message: "Title is required"
     });
+  }
+
+  if (!body || body.trim().length < 10) {
+    return res.status(400).json({
+      status: "error",
+      message: "Body must be at least 10 characters long"
+    });
+  }
+
+  const newNote = {
+    id: notes.length + 1,
+    title,
+    body
+  };
+
+  notes.push(newNote);
+
+  res.status(201).json({
+    status: "success",
+    message: "Note created successfully",
+    note: newNote
+  });
 });
 
 // register endpoint
 app.post("/register", async (req, res) => {
-    try {
-        const { email, password } = req.body;
+  try {
+    const { email, password } = req.body;
 
-        // check if user exists
-        const userExists = await pool.query(
-            "SELECT * FROM users WHERE email = $1",
-            [email]
-        );
+    // check if user exists
+    const userExists = await pool.query(
+      "SELECT * FROM users WHERE email = $1",
+      [email]
+    );
 
-        if (userExists.rows.length > 0) {
-            return res.status(400).json({
-                status: "error",
-                message: "User already exists"
-            });
-        }
-
-        // hash password
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        // insert user
-        const newUser = await pool.query(
-            "INSERT INTO users (email, password) VALUES ($1, $2) RETURNING *",
-            [email, hashedPassword]
-        );
-
-        res.status(201).json({
-            status: "success",
-            message: "User registered successfully",
-            user: newUser.rows[0]
-        });
-
-    } catch (err) {
-        res.status(500).json({
-            status: "error",
-            message: "Server error"
-        });
+    if (userExists.rows.length > 0) {
+      return res.status(400).json({
+        status: "error",
+        message: "User already exists"
+      });
     }
+
+    // hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // insert user
+    const newUser = await pool.query(
+      "INSERT INTO users (email, password) VALUES ($1, $2) RETURNING *",
+      [email, hashedPassword]
+    );
+
+    res.status(201).json({
+      status: "success",
+      message: "User registered successfully",
+      user: newUser.rows[0]
+    });
+
+  } catch (err) {
+    res.status(500).json({
+      status: "error",
+      message: "Server error"
+    });
+  }
 });
 
 // login endpoint
@@ -295,6 +297,99 @@ app.post("/login", async (req, res) => {
     res.status(500).json({
       status: "error",
       message: "Server error"
+    });
+  }
+});
+
+// ai summarizer
+app.post("/day-1/:id/summarize", auth, async (req, res) => {
+  try {
+
+    const noteId = req.params.id;
+    const userId = req.user.userId;
+
+    // get note and verify ownership
+    const noteResult = await pool.query(
+      "SELECT * FROM notes WHERE id = $1 AND user_id = $2",
+      [noteId, userId]
+    );
+
+    if (noteResult.rows.length === 0) {
+      return res.status(404).json({
+        status: "error",
+        message: "Note not found"
+      });
+    }
+
+    const note = noteResult.rows[0];
+
+    // check cached summary
+    if (note.summary) {
+      return res.status(200).json({
+        status: "success",
+        summary: note.summary,
+        cached: true
+      });
+    }
+
+    // call Groq API
+    const groqResponse = await axios.post(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {
+        model: "llama-3.3-70b-versatile",
+        messages: [
+          {
+            role: "user",
+            content: `Summarize this note clearly and briefly:\n\n${note.body}`
+          }
+        ]
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        timeout: 10000
+      }
+    );
+
+    const summary =
+      groqResponse.data.choices[0].message.content;
+
+    // save summary to database
+    await pool.query(
+      "UPDATE notes SET summary = $1 WHERE id = $2",
+      [summary, noteId]
+    );
+
+    res.status(200).json({
+      status: "success",
+      summary,
+      cached: false
+    });
+
+  } catch (err) {
+
+    console.error(err.response?.data || err.message);
+
+    // graceful error handling
+    if (err.code === "ECONNABORTED") {
+      return res.status(504).json({
+        status: "error",
+        message: "Groq request timeout"
+      });
+    }
+
+    if (err.response?.status === 429) {
+      return res.status(429).json({
+        status: "error",
+        message: "Rate limit exceeded"
+      });
+    }
+
+    res.status(500).json({
+      status: "error",
+      message: "Failed to generate summary"
     });
   }
 });

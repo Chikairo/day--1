@@ -125,3 +125,115 @@ All notes endpoints require authentication:
 Header required:
 ```txt
 Authorization: Bearer <your_token>
+
+---
+
+# Notes API (IEEE x GitHub Codeathon Day 3)
+
+## Description
+Enhanced the Notes API with AI-powered capabilities using the Groq API. This version introduces external API communication, intelligent note summarization, caching strategies, and resilient error handling.
+
+The backend now integrates with a Large Language Model (LLM) to generate summaries for notes while maintaining secure, optimized, and fault-tolerant architecture principles.
+
+---
+---
+
+# Notes API (IEEE x GitHub Codeathon Day 3)
+
+## Description
+Upgraded the Notes API with AI capabilities using the Groq API. This version introduces external API integration, intelligent note summarization, caching, and improved backend resilience.
+
+---
+
+## New Features (Day 3)
+
+### 🤖 AI Note Summarization
+- Integrated Groq API using `llama-3.3-70b-versatile`
+- Added endpoint to generate AI summaries for notes
+
+### 🌐 External API Integration
+- Backend now communicates with external AI services
+- Uses asynchronous HTTP requests (Axios)
+
+### 💾 Caching System
+- AI-generated summaries stored in PostgreSQL
+- Prevents repeated API calls for the same note
+
+### 🛡️ Resilient Backend Design
+- Handles API timeouts and failures gracefully
+- Protects against rate limits and network issues
+- Prevents backend crashes from external failures
+
+---
+
+## Tech Stack (Updated)
+
+- Node.js
+- Express.js
+- PostgreSQL
+- Axios
+- Groq API
+- JWT Authentication
+- bcrypt
+
+---
+
+## AI Summarization Endpoint
+
+```http
+POST /day-1/:id/summarize
+```
+
+### Headers
+```txt
+Authorization: Bearer <token>
+```
+
+### Response
+```json
+{
+  "status": "success",
+  "summary": "AI-generated summary of note content",
+  "cached": false
+}
+```
+
+If cached:
+```json
+{
+  "cached": true
+}
+```
+
+---
+
+## Database Update
+
+Notes table now includes:
+- `summary` (TEXT) → stores AI-generated summaries
+
+---
+
+## Environment Variables
+
+```env
+GROQ_API_KEY=your_key
+JWT_SECRET=your_secret
+```
+
+---
+
+## Key Improvements from Day 2 → Day 3
+
+| Feature | Day 2 | Day 3 |
+|---|---|---|
+| AI Integration | ❌ | ✅ |
+| External APIs | ❌ | ✅ |
+| Caching | ❌ | ✅ |
+| Resilience | Basic | Improved |
+
+---
+
+## Summary
+
+Day 3 transforms the project into an AI-powered backend system with external API integration, caching, and resilient error handling.
